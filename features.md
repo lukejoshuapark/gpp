@@ -241,3 +241,33 @@ Enums encode to JSON (and text) by their variant names:
   enum doesn't declare it. To encode differently, for example an `Option` as
   `null` or the bare value, declare both `MarshalJSON` and `UnmarshalJSON`.
 
+## Interface checks: `expect`
+
+`expect` checks at compile time that a type implements one or more
+interfaces. It replaces Go's `var _ app.App = (*App)(nil)` idiom:
+
+```go
+expect *App implements app.App, io.Closer
+expect Celsius implements fmt.Stringer
+```
+
+- It is a package-level declaration only.
+- Write `*App` to check the pointer type, whose method set includes methods
+  with pointer receivers, or `App` to check the value type.
+- A generic type can be named without type arguments. Its type parameters,
+  with their declared names, are then in scope in the interfaces:
+
+  ```go
+  type List[T any] struct{ ... }
+
+  expect *List implements Container[T]
+  expect *List[string] implements Container[string] // or one instantiation
+  ```
+
+- A type that doesn't implement an interface gets an error at that
+  interface, saying why, for example
+  `*App does not implement io.Closer (missing method Close)`.
+- `expect` and `implements` are only special in this declaration, so they
+  can still be used as names.
+- It compiles to a function Go discards:
+  `func _[T any]() { var v *List[T]; var _ Container[T] = v }`.

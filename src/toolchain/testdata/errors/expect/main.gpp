@@ -1,0 +1,30 @@
+package main
+
+import (
+	"fmt"
+	"io"
+)
+
+type App struct{}
+
+func (a *App) Close() error { return nil }
+
+type List[T any] struct{}
+
+func (l List[T]) Len() int { return 0 }
+
+type Lener interface{ Len() int }
+
+expect *App implements io.Closer, io.Reader
+expect App implements io.Closer
+expect *App implements App
+expect *Missing implements io.Closer
+expect List implements Lener, fmt.Stringer
+expect List[int] implements Lener
+expect *App implements Getter[T]
+
+type Getter[T any] interface{ Get() T }
+
+var expect = 1
+
+func main() { _ = expect }

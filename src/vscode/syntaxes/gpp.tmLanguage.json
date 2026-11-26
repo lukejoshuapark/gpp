@@ -49,6 +49,28 @@
     "declarations": {
       "patterns": [
         {
+          "comment": "G++: package-level expect T implements I, J",
+          "begin": "^(expect)\\s+(?=[\\s\\w.*()\\[\\],]*\\bimplements\\b)",
+          "beginCaptures": {
+            "1": {
+              "name": "keyword.other.expect.gpp"
+            }
+          },
+          "end": "$",
+          "patterns": [
+            {
+              "match": "\\bimplements\\b",
+              "name": "keyword.other.implements.gpp"
+            },
+            {
+              "include": "#comments"
+            },
+            {
+              "include": "#expressions"
+            }
+          ]
+        },
+        {
           "match": "\\b(package)\\s+([_\\p{L}][_\\p{L}\\p{N}]*)",
           "captures": {
             "1": {

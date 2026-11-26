@@ -29,6 +29,10 @@ func TestGppSyntax(t *testing.T) {
 			"package p\ntype C enum {\n\tRed `json:\"red\"`\n\tBlueish(int)   `json:\"blue\"`\n}\n",
 			"package p\n\ntype C enum {\n\tRed          `json:\"red\"`\n\tBlueish(int) `json:\"blue\"`\n}\n",
 		},
+		{
+			"package p\nexpect   *App implements io.Closer,io.Reader\nexpect (List) implements Lener // why\n// doc\nexpect *List implements Container[T]\nfunc f() {}\n",
+			"package p\n\nexpect *App implements io.Closer, io.Reader\nexpect (List) implements Lener // why\n// doc\nexpect *List implements Container[T]\n\nfunc f() {}\n",
+		},
 	}
 	for _, tt := range tests {
 		got, err := Source([]byte(tt.in))

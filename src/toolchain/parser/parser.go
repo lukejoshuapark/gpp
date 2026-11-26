@@ -2478,6 +2478,13 @@ func (p *parser) parseStmt() (s ast.Stmt) {
 		defer un(trace(p, "Statement"))
 	}
 
+	if p.atExpectDecl() {
+		pos := p.pos
+		p.error(pos, "expect declarations are only allowed at package level")
+		p.parseExpectDecl(stmtStart)
+		return &ast.BadStmt{From: pos, To: p.pos}
+	}
+
 	switch p.tok {
 	case token.CONST, token.TYPE, token.VAR:
 		s = &ast.DeclStmt{Decl: p.parseDecl(stmtStart)}
@@ -2880,6 +2887,10 @@ func (p *parser) parseFuncDecl() *ast.FuncDecl {
 func (p *parser) parseDecl(sync map[token.Token]bool) ast.Decl {
 	if p.trace {
 		defer un(trace(p, "Declaration"))
+	}
+
+	if p.tok == token.IDENT && p.lit == "expect" {
+		return p.parseExpectDecl(sync)
 	}
 
 	var f parseSpecFunction

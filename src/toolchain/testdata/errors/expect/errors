@@ -1,0 +1,6 @@
+main.gpp:18:35: *App does not implement io.Reader (missing method Read)
+main.gpp:19:23: App does not implement io.Closer (method Close has pointer receiver)
+main.gpp:20:24: App is not an interface
+main.gpp:21:9: undefined: Missing
+main.gpp:22:31: List[T] does not implement fmt.Stringer (missing method String)
+main.gpp:24:31: undefined: T

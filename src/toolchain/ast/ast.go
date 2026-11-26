@@ -1091,13 +1091,32 @@ type (
 		// Lbrace at Arrow and no Rbrace.
 		Arrow token.Pos
 	}
+
+	// An ExpectDecl node represents a G++ interface implementation check,
+	// at package level: expect *T implements I, J. A generic type may be
+	// named without type arguments; its type parameters are then in scope
+	// in the interfaces.
+	ExpectDecl struct {
+		Doc        *CommentGroup // associated documentation; or nil
+		Expect     token.Pos     // position of "expect"
+		Type       Expr          // the type that must implement the interfaces
+		Implements token.Pos     // position of "implements"
+		Interfaces []Expr        // the interfaces
+	}
 )
 
 // Pos and End implementations for declaration nodes.
 
-func (d *BadDecl) Pos() token.Pos  { return d.From }
-func (d *GenDecl) Pos() token.Pos  { return d.TokPos }
-func (d *FuncDecl) Pos() token.Pos { return d.Type.Pos() }
+func (d *BadDecl) Pos() token.Pos    { return d.From }
+func (d *GenDecl) Pos() token.Pos    { return d.TokPos }
+func (d *FuncDecl) Pos() token.Pos   { return d.Type.Pos() }
+func (d *ExpectDecl) Pos() token.Pos { return d.Expect }
+func (d *ExpectDecl) End() token.Pos {
+	if n := len(d.Interfaces); n > 0 {
+		return d.Interfaces[n-1].End()
+	}
+	return d.Implements + token.Pos(len("implements"))
+}
 
 func (d *BadDecl) End() token.Pos { return d.To }
 func (d *GenDecl) End() token.Pos {
@@ -1115,9 +1134,10 @@ func (d *FuncDecl) End() token.Pos {
 
 // declNode() ensures that only declaration nodes can be
 // assigned to a Decl.
-func (*BadDecl) declNode()  {}
-func (*GenDecl) declNode()  {}
-func (*FuncDecl) declNode() {}
+func (*BadDecl) declNode()    {}
+func (*GenDecl) declNode()    {}
+func (*FuncDecl) declNode()   {}
+func (*ExpectDecl) declNode() {}
 
 // ----------------------------------------------------------------------------
 // Files and packages

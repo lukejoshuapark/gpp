@@ -1063,6 +1063,8 @@ func getDoc(n ast.Node) *ast.CommentGroup {
 		return n.Doc
 	case *ast.FuncDecl:
 		return n.Doc
+	case *ast.ExpectDecl:
+		return n.Doc
 	case *ast.File:
 		return n.Doc
 	}

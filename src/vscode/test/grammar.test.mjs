@@ -101,4 +101,7 @@ expect("is := 3", ["is", "variable.other.gpp"]);
 expect('n := strconv.Atoi(s)? "parsing port"', ["?", "keyword.operator.try.gpp"], ['"', "punctuation.definition.string.begin.gpp"]);
 expect("n := strconv.Atoi(s)? err => wrap(err)", ["?", "keyword.operator.try.gpp"], ["err", "variable.parameter.gpp"], ["=>", "keyword.operator.arrow.gpp"]);
 
+expect("expect *App implements app.App, io.Closer", ["expect", "keyword.other.expect.gpp"], ["implements", "keyword.other.implements.gpp"], ["Closer", "variable.other.gpp"]);
+expect("expect := implements", ["expect", "variable.other.gpp"], ["implements", "variable.other.gpp"]);
+
 console.log("grammar tests passed");

@@ -56,7 +56,11 @@ func File(fset *token.FileSet, pkg *types.Package, info *types.Info, f *ast.File
 		tuples:  map[*ast.Ident][]ast.Expr{},
 		wrapped: map[*ast.BlockStmt]bool{},
 	}
-	for _, d := range f.Decls {
+	for i, d := range f.Decls {
+		if e, ok := d.(*ast.ExpectDecl); ok {
+			f.Decls[i] = l.expectDecl(e)
+			continue
+		}
 		l.decl(d)
 	}
 	l.addImports()

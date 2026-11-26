@@ -2031,6 +2031,8 @@ func (p *printer) decl(decl ast.Decl) {
 		p.genDecl(d)
 	case *ast.FuncDecl:
 		p.funcDecl(d)
+	case *ast.ExpectDecl:
+		p.expectDecl(d)
 	default:
 		panic("unreachable")
 	}
@@ -2046,8 +2048,27 @@ func declToken(decl ast.Decl) (tok token.Token) {
 		tok = d.Tok
 	case *ast.FuncDecl:
 		tok = token.FUNC
+	case *ast.ExpectDecl:
+		tok = token.IDENT // a section of its own, like each declaration token
 	}
 	return
+}
+
+// expectDecl prints a G++ "expect T implements I, J".
+func (p *printer) expectDecl(d *ast.ExpectDecl) {
+	p.setComment(d.Doc)
+	p.setPos(d.Expect)
+	p.print(&ast.Ident{NamePos: d.Expect, Name: "expect"}, blank)
+	p.expr(d.Type)
+	p.print(blank)
+	p.setPos(d.Implements)
+	p.print(&ast.Ident{NamePos: d.Implements, Name: "implements"}, blank)
+	for i, x := range d.Interfaces {
+		if i > 0 {
+			p.print(token.COMMA, blank)
+		}
+		p.expr(x)
+	}
 }
 
 func (p *printer) declList(list []ast.Decl) {

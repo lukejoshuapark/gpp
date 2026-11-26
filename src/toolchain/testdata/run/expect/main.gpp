@@ -1,0 +1,47 @@
+package main
+
+import (
+	"fmt"
+	"io"
+	"strings"
+)
+
+type App struct{ name string }
+
+func (a *App) Close() error            { return nil }
+func (a *App) Read(p []byte) (int, error) { return 0, io.EOF }
+func (a App) String() string           { return "app " + a.name }
+
+expect *App implements io.Closer, io.Reader
+expect App implements fmt.Stringer
+
+// Generic types can be named without type arguments: their type
+// parameters are in scope in the interfaces.
+type Container[T any] interface {
+	Get(i int) T
+	Len() int
+}
+
+type List[T any] struct{ items []T }
+
+func (l *List[T]) Get(i int) T { return l.items[i] }
+func (l *List[T]) Len() int    { return len(l.items) }
+
+expect *List implements Container[T]
+expect *List[string] implements Container[string]
+
+type Pair[K comparable, V fmt.Stringer] struct {
+	k K
+	v V
+}
+
+func (p Pair[K, V]) String() string { return fmt.Sprint(p.k, "=", p.v.String()) }
+
+expect Pair implements fmt.Stringer
+expect (*strings.Builder) implements io.Writer
+
+func main() {
+	var c Container[int] = &List[int]{items: []int{1, 2}}
+	fmt.Println(c.Len(), App{"x"})
+	fmt.Println(Pair[int, App]{1, App{"y"}})
+}

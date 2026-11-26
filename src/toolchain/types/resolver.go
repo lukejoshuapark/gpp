@@ -397,6 +397,12 @@ func (check *Checker) collectObjects() {
 			case typeDecl:
 				obj := NewTypeName(d.spec.Name.Pos(), pkg, d.spec.Name.Name, nil)
 				check.declarePkgObj(d.spec.Name, obj, &declInfo{file: fileScope, version: check.version, tdecl: d.spec})
+			case expectDecl:
+				// checked once all package-level declarations are
+				version := check.version
+				check.later(func() {
+					check.expectDecl(d.decl, fileScope, version)
+				}).describef(d.decl, "expect")
 			case funcDecl:
 				name := d.decl.Name.Name
 				obj := NewFunc(d.decl.Name.Pos(), pkg, name, nil) // signature set later

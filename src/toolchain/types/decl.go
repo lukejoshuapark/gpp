@@ -327,6 +327,8 @@ type (
 	varDecl  struct{ spec *ast.ValueSpec }
 	typeDecl struct{ spec *ast.TypeSpec }
 	funcDecl struct{ decl *ast.FuncDecl }
+	// G++: expect T implements I
+	expectDecl struct{ decl *ast.ExpectDecl }
 )
 
 func (d importDecl) node() ast.Node { return d.spec }
@@ -334,6 +336,7 @@ func (d constDecl) node() ast.Node  { return d.spec }
 func (d varDecl) node() ast.Node    { return d.spec }
 func (d typeDecl) node() ast.Node   { return d.spec }
 func (d funcDecl) node() ast.Node   { return d.decl }
+func (d expectDecl) node() ast.Node { return d.decl }
 
 func (check *Checker) walkDecls(decls []ast.Decl, f func(decl)) {
 	for _, d := range decls {
@@ -380,6 +383,8 @@ func (check *Checker) walkDecl(d ast.Decl, f func(decl)) {
 		}
 	case *ast.FuncDecl:
 		f(funcDecl{d})
+	case *ast.ExpectDecl:
+		f(expectDecl{d})
 	default:
 		check.errorf(d, InvalidSyntaxTree, "unknown ast.Decl node %T", d)
 	}

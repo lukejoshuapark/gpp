@@ -1,0 +1,22 @@
+package main
+
+import "io"
+
+type App struct{}
+
+expect *App io.Closer
+
+func main() {
+	expect *App implements io.Closer
+}
+
+func f() {
+	expect(func() { _ = 1 })
+	expect := 1
+	_ = expect
+}
+
+func expect(any) {}
+
+func g() {
+	expect(implements

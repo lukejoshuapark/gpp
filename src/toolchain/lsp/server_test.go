@@ -511,6 +511,18 @@ func TestOrganizeImports(t *testing.T) {
 			"package main\n\nimport (\n\t\"fmt\"\n\n\t\"example.com/ws/util\"\n)\n\nfunc main() {\n\tfmt.Println(util.X, strconv.Itoa(1))\n}\n",
 			"package main\n\nimport (\n\t\"fmt\"\n\t\"strconv\"\n\n\t\"example.com/ws/util\"\n)\n\nfunc main() {\n\tfmt.Println(util.X, strconv.Itoa(1))\n}\n",
 		},
+		{ // a mixed group is split: standard library first, then the rest
+			"package main\n\nimport (\n\t\"example.com/ws/util\"\n\t\"fmt\"\n\t// strconv\n\t\"strconv\" // itoa\n)\n\nfunc main() {\n\tfmt.Println(util.X, strconv.Itoa(1))\n}\n",
+			"package main\n\nimport (\n\t\"fmt\"\n\t// strconv\n\t\"strconv\" // itoa\n\n\t\"example.com/ws/util\"\n)\n\nfunc main() {\n\tfmt.Println(util.X, strconv.Itoa(1))\n}\n",
+		},
+		{ // already grouped: nothing to do
+			"package main\n\nimport (\n\t\"fmt\"\n\n\t\"example.com/ws/util\"\n)\n\nfunc main() {\n\tfmt.Println(util.X)\n}\n",
+			"package main\n\nimport (\n\t\"fmt\"\n\n\t\"example.com/ws/util\"\n)\n\nfunc main() {\n\tfmt.Println(util.X)\n}\n",
+		},
+		{ // a missing standard library import added to a block of others
+			"package main\n\nimport (\n\t\"example.com/ws/util\"\n)\n\nfunc main() {\n\tfmt.Println(util.X)\n}\n",
+			"package main\n\nimport (\n\t\"fmt\"\n\n\t\"example.com/ws/util\"\n)\n\nfunc main() {\n\tfmt.Println(util.X)\n}\n",
+		},
 	}
 	for _, tt := range tests {
 		if got := organize(t, tt.in); got != tt.want {
@@ -662,5 +674,43 @@ func TestReferencesAndRename(t *testing.T) {
 		if _, errMsg := rename(tt.marker, tt.offset, tt.name); !strings.Contains(errMsg, tt.want) {
 			t.Errorf("renaming at %q to %s: error %q, want %q", tt.marker, tt.name, errMsg, tt.want)
 		}
+	}
+}
+
+const expectSrc = `package main
+
+import "io"
+
+type List[T any] struct{}
+
+func (l *List[T]) Get() T { var t T; return t }
+
+type Getter[T any] interface{ Get() T }
+
+expect *List implements Getter[T], io.Closer
+
+func main() {}
+`
+
+func TestExpect(t *testing.T) {
+	dir := workspace(t, map[string]string{"main.gpp": expectSrc})
+	c := startServer(t)
+	uri := c.open(filepath.Join(dir, "main.gpp"), expectSrc)
+	d := c.waitDiagnostics(uri)
+	if len(d) != 1 || d[0].Message != "*List[T] does not implement io.Closer (missing method Close)" {
+		t.Fatalf("got %+v", d)
+	}
+	if d[0].Range.Start != at(t, expectSrc, "io.Closer\n", 0) {
+		t.Errorf("range %+v", d[0].Range)
+	}
+	// List and T go to the type's declaration.
+	var loc Location
+	c.call("textDocument/definition", TextDocumentPositionParams{TextDocument: TextDocumentIdentifier{URI: uri}, Position: at(t, expectSrc, "List implements", 0)}, &loc)
+	if loc.Range.Start != at(t, expectSrc, "List[T any]", 0) {
+		t.Errorf("List: got %+v", loc)
+	}
+	c.call("textDocument/definition", TextDocumentPositionParams{TextDocument: TextDocumentIdentifier{URI: uri}, Position: at(t, expectSrc, "T], io", 0)}, &loc)
+	if loc.Range.Start != at(t, expectSrc, "T any] struct", 0) {
+		t.Errorf("T: got %+v", loc)
 	}
 }

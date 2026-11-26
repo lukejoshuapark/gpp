@@ -99,6 +99,13 @@ if s is Shape.Circle(r) && r > 5 { ... } // binds r for the && chain and the bod
   variants with tags: `` Circle(float64) `json:"circle"` ``.
 - Never write enum composite literals or touch their `GPP_` fields.
 
+**Interface checks:** use `expect` instead of `var _ I = (*T)(nil)`.
+
+```go
+expect *App implements app.App, io.Closer  // package level only
+expect *List implements Container[T]       // generic: T is List's own parameter
+```
+
 ## Don'ts
 
 - Don't run `go mod tidy`, and don't use plain `go build` on `.gpp` code.

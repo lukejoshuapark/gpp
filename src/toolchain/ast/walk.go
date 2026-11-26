@@ -359,6 +359,13 @@ func Walk(v Visitor, node Node) {
 			Walk(v, n.Body)
 		}
 
+	case *ExpectDecl:
+		if n.Doc != nil {
+			Walk(v, n.Doc)
+		}
+		Walk(v, n.Type)
+		walkList(v, n.Interfaces)
+
 	// Files and packages
 	case *File:
 		if n.Doc != nil {

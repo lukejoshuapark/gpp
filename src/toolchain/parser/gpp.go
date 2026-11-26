@@ -224,3 +224,75 @@ func (p *parser) atErrorContext() bool {
 	}
 	return false
 }
+
+// parseExpectDecl parses a package-level "expect T implements I, J".
+// "expect" is only special at the start of a package-level declaration,
+// where Go accepts no identifier.
+func (p *parser) parseExpectDecl(sync map[token.Token]bool) ast.Decl {
+	if p.trace {
+		defer un(trace(p, "ExpectDecl"))
+	}
+	d := &ast.ExpectDecl{Doc: p.leadComment, Expect: p.pos}
+	p.next()
+	d.Type = p.parseType()
+	bad := false
+	if p.tok == token.IDENT && p.lit == "implements" {
+		d.Implements = p.pos
+		p.next()
+	} else {
+		p.errorExpected(p.pos, "implements")
+		if p.tok == token.SEMICOLON || p.tok == token.EOF {
+			p.advance(sync)
+			return &ast.BadDecl{From: d.Expect, To: p.pos}
+		}
+		bad = true // carry on as if it were there
+	}
+	d.Interfaces = append(d.Interfaces, p.parseType())
+	for p.tok == token.COMMA {
+		p.next()
+		d.Interfaces = append(d.Interfaces, p.parseType())
+	}
+	p.expectSemi()
+	if bad {
+		return &ast.BadDecl{From: d.Expect, To: d.End()}
+	}
+	return d
+}
+
+// atExpectDecl reports whether a statement starting here is an expect
+// declaration, which is only allowed at package level: "expect", then
+// "implements" right after an operand at nesting depth 0, before the end
+// of the statement. Go code never has that shape.
+func (p *parser) atExpectDecl() bool {
+	if p.tok != token.IDENT || p.lit != "expect" {
+		return false
+	}
+	s := p.scanner.Clone()
+	depth := 0
+	prev := token.IDENT
+	for {
+		_, tok, lit := s.Scan()
+		switch tok {
+		case token.COMMENT:
+			continue
+		case token.LPAREN, token.LBRACK, token.LBRACE:
+			depth++
+		case token.RPAREN, token.RBRACK, token.RBRACE:
+			if depth == 0 {
+				return false
+			}
+			depth--
+		case token.EOF:
+			return false
+		case token.SEMICOLON:
+			if depth == 0 {
+				return false
+			}
+		case token.IDENT:
+			if lit == "implements" && depth == 0 && (prev == token.IDENT || prev == token.RBRACK || prev == token.RPAREN) {
+				return true
+			}
+		}
+		prev = tok
+	}
+}

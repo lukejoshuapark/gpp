@@ -72,10 +72,6 @@ func (s *server) organizeImports(snap *snapshot, fi *fileInfo, text []byte) []Te
 			have[p] = true
 		}
 	}
-	if len(unused) == 0 && len(missing) == 0 {
-		return []TextEdit{}
-	}
-
 	// Remove the unused specs (whole lines), then add the missing ones.
 	type cut struct{ start, end int }
 	var cuts []cut
@@ -122,10 +118,93 @@ func (s *server) organizeImports(snap *snapshot, fi *fileInfo, text []byte) []Te
 		src = append(src[:c.start:c.start], src[c.end:]...)
 	}
 	src = addImports(src, missing)
+	src = groupImports(src)
 	if out, err := format.Source(src); err == nil {
 		src = out
 	}
 	return minimalEdit(text, src)
+}
+
+// isStdImport reports whether p looks like a standard library path (no
+// dot in its first element), as goimports decides.
+func isStdImport(p string) bool { return !strings.Contains(strings.Split(p, "/")[0], ".") }
+
+// groupImports splits each run of consecutive import lines that mixes
+// standard library and other paths into two runs, the standard library
+// first, separated by a blank line, like goimports. Sorting within the
+// runs is left to gofmt.
+func groupImports(src []byte) []byte {
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, "", src, parser.ImportsOnly|parser.ParseComments)
+	if err != nil || f == nil {
+		return src
+	}
+	line := func(p token.Pos) int { return fset.PositionFor(p, false).Line }
+	off := func(p token.Pos) int { return fset.PositionFor(p, false).Offset }
+	lineStart := func(o int) int { return bytes.LastIndexByte(src[:o], '\n') + 1 }
+	lineEnd := func(o int) int {
+		if i := bytes.IndexByte(src[o:], '\n'); i >= 0 {
+			return o + i + 1
+		}
+		return len(src)
+	}
+	type span struct{ start, end int } // whole lines
+	type run struct {
+		span
+		specs []span
+		std   []bool
+	}
+	var runs []run
+	for _, d := range f.Decls {
+		gd, ok := d.(*ast.GenDecl)
+		if !ok || gd.Tok != token.IMPORT || !gd.Lparen.IsValid() {
+			continue
+		}
+		var cur *run
+		prevEnd := 0
+		for _, sp := range gd.Specs {
+			is := sp.(*ast.ImportSpec)
+			start, end := is.Pos(), is.End()
+			if is.Doc != nil {
+				start = is.Doc.Pos()
+			}
+			if is.Comment != nil {
+				end = is.Comment.End()
+			}
+			// Only whole-line specs can be moved.
+			if line(start) == line(gd.Lparen) || line(end) == line(gd.Rparen) || cur != nil && line(start) == prevEnd {
+				return src
+			}
+			s := span{lineStart(off(start)), lineEnd(off(end))}
+			if cur == nil || line(start) > prevEnd+1 {
+				runs = append(runs, run{span: s})
+				cur = &runs[len(runs)-1]
+			}
+			p, _ := strconv.Unquote(is.Path.Value)
+			cur.specs = append(cur.specs, s)
+			cur.std = append(cur.std, isStdImport(p))
+			cur.end = s.end
+			prevEnd = line(end)
+		}
+	}
+	out := slices.Clone(src)
+	for i := len(runs) - 1; i >= 0; i-- {
+		r := runs[i]
+		if !slices.Contains(r.std, true) || !slices.Contains(r.std, false) {
+			continue
+		}
+		var std, other []byte
+		for j, s := range r.specs {
+			if r.std[j] {
+				std = append(std, src[s.start:s.end]...)
+			} else {
+				other = append(other, src[s.start:s.end]...)
+			}
+		}
+		repl := slices.Concat(std, []byte("\n"), other)
+		out = slices.Concat(out[:r.start:r.start], repl, out[r.end:])
+	}
+	return out
 }
 
 // findImport returns the import path of the package with the given name
@@ -179,7 +258,7 @@ func addImports(src []byte, paths []string) []byte {
 	if err != nil && f == nil {
 		return src
 	}
-	isStd := func(p string) bool { return !strings.Contains(strings.Split(p, "/")[0], ".") }
+	isStd := isStdImport
 	insert := func(off int, s string) []byte {
 		return slices.Concat(src[:off:off], []byte(s), src[off:])
 	}

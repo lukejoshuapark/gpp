@@ -1,0 +1,5 @@
+main.gpp:3:8: "io" imported and not used
+main.gpp:7:13: expected implements, found io
+main.gpp:10:2: expect declarations are only allowed at package level
+main.gpp:22:9: undefined: implements
+main.gpp:22:19: missing ',' before newline in argument list
